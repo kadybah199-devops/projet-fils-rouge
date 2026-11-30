@@ -10,7 +10,11 @@
     state: directory
     mode: '0777'
 
-- name: Launch PgAdmin with docker-compose
-  command: docker-compose -f /tmp/pgadmin-docker-compose.yml up -d
-  args:
-    chdir: /
+#- name: Launch PgAdmin with docker-compose
+  #command: docker-compose -f /tmp/pgadmin-docker-compose.yml up -d
+ # args:
+   # chdir: /
+
+- name: Launch PgAdmin with docker compose
+  command: docker compose -f /tmp/pgadmin-docker-compose.yml up -d --remove-orphans
+  # Optionnel : ajouter become: true si nécessaire
