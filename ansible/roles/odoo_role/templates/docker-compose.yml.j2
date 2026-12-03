@@ -1,9 +1,28 @@
-version: '3.7'
 services:
+  db:
+    image: postgres:13
+    container_name: {{ odoo_db_container_name | default('odoo_db') }}
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER={{ odoo_db_user | default('odoo') }}
+      - POSTGRES_PASSWORD={{ odoo_db_password | default('odoo_password') }}
+      - POSTGRES_DB={{ odoo_db_name | default('postgres') }}
+    networks:
+      - {{ odoo_network }}
+    volumes:
+      - {{ odoo_db_volume | default('odoo_db_data') }}:/var/lib/postgresql/data
+
   {{ odoo_service_name }}:
     image: {{ odoo_image }}
     container_name: {{ odoo_container_name }}
     restart: unless-stopped
+    depends_on:
+      - db
+    environment:
+      - HOST=db
+      - PORT={{ odoo_db_port | default(5432) }}
+      - USER={{ odoo_db_user | default('odoo') }}
+      - PASSWORD={{ odoo_db_password | default('odoo_password') }}
     ports:
       - "{{ odoo_port }}:8069"
     networks:
@@ -15,9 +34,10 @@ networks:
   {{ odoo_network }}:
 
 volumes:
+  {{ odoo_db_volume | default('odoo_db_data') }}:
   {{ odoo_volume }}:
     driver: local
     driver_opts:
       type: none
       device: {{ odoo_volume_host_path }}
-      o: bind
+       o: bind
