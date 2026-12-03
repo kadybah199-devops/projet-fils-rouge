@@ -64,7 +64,7 @@ pipeline {
                   docker run -d \
                   --name smoke-test \
                   --network jenkins-net \
-                  kady199/ic-webapp:1.0
+                  "${IMAGE}"
 
                   echo "Waiting for application..."
 
@@ -103,7 +103,7 @@ pipeline {
             -i ansible/inventory.ini \
             -u $SSH_USER \
             --private-key $ANSIBLE_SSH_KEY \
-            -e web_image=kady199/ic-webapp:1.0 \
+            -e "web_image=${IMAGE}" \
             ansible/deploy.yml \
             --ssh-common-args='-o StrictHostKeyChecking=no'
         '''

@@ -1,0 +1,13 @@
+.git
+.vagrant
+ansible
+images
+jenkins
+jenkins-tools
+k8s
+pgadmin
+scripts
+*.jar
+*.md
+Vagrantfile
+docker-compose*.yml
