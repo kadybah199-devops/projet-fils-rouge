@@ -53,41 +53,36 @@ pipeline {
           }
       }
    }
-
-    stage('Smoke Test') {
+  stage('Smoke Test') {
       steps {
-          script {
-              sh '''
-                  docker stop smoke-test || true
-                  docker rm smoke-test || true
+          sh '''
+              docker stop smoke-test || true
+              docker rm smoke-test || true
+              docker run -d --name smoke-test --network jenkins-net "${IMAGE}"
 
-                  docker run -d \
-                  --name smoke-test \
-                  --network jenkins-net \
-                  "${IMAGE}"
+              SMOKE_IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' smoke-test)
+              echo "Waiting for application at http://${SMOKE_IP}:8080..."
 
-                  echo "Waiting for application..."
-
-                  i=0
-                  until curl -fs http://smoke-test:8080 >/dev/null 2>&1
-                  do
-                      i=$((i+1))
-
-                      if [ "$i" -ge 20 ]; then
-                          echo "Application failed to start"
-                          docker logs smoke-test
-                          exit 1
-                      fi
-
-                      echo "Waiting... ($i/20)"
-                      sleep 3
-                  done
-
-                  echo "Smoke test passed!"
-              '''
+              i=0
+              until curl -fs "http://${SMOKE_IP}:8080" >/dev/null 2>&1; do
+                  i=$((i+1))
+                  if [ "$i" -ge 20 ]; then
+                      echo "Application failed to start"
+                      docker logs smoke-test
+                      exit 1
+                  fi
+                  echo "Waiting... ($i/20)"
+                  sleep 3
+              done
+              echo "Smoke test passed!"
+          '''
+      }
+      post {
+          always {
+              sh 'docker stop smoke-test || true && docker rm smoke-test || true'
           }
       }
-   }
+  }
 
   stage('Deploy with Ansible') {
     steps {
@@ -103,7 +98,7 @@ pipeline {
             -i ansible/inventory.ini \
             -u $SSH_USER \
             --private-key $ANSIBLE_SSH_KEY \
-            -e "web_image=${IMAGE}" \
+            -e web_image=kady199/ic-webapp:1.0 \
             ansible/deploy.yml \
             --ssh-common-args='-o StrictHostKeyChecking=no'
         '''
