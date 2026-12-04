@@ -1,156 +1,77 @@
-pipeline {
-  agent any
+#!/usr/bin/env bash
+set -euo pipefail
 
-  environment {
-    DOCKERHUB_USER = 'kady199'
-    DOCKER_IMAGE_REPO = "${DOCKERHUB_USER}/ic-webapp"
-    GITHUB_REPO_URL = 'https://github.com/kadybah199-devops/projet-fils-rouge.git'
-  }
+# Crée ou met à jour le job Jenkins "ic-webapp-pipeline".
+# Utilisation:
+#   ./jenkins/seed_job.sh http://IP_JENKINS:8080 admin API_TOKEN
 
-  parameters {
-    booleanParam(name: 'BUMP_VERSION', defaultValue: false, description: 'If true, bump patch version, commit releases.txt and push tag')
-  }
+JENKINS_URL="${1:-${JENKINS_URL:-}}"
+JENKINS_USER="${2:-${JENKINS_USER:-}}"
+JENKINS_TOKEN="${3:-${JENKINS_TOKEN:-}}"
+JOB_NAME="${JOB_NAME:-ic-webapp-pipeline}"
+REPOSITORY_URL="${REPOSITORY_URL:-https://github.com/kadybah199-devops/projet-fils-rouge.git}"
 
-  stages {
-    stage('Checkout') {
-      steps {
-        checkout scm
-      }
-    }
+if [[ -z "$JENKINS_URL" || -z "$JENKINS_USER" || -z "$JENKINS_TOKEN" ]]; then
+  echo "Usage: $0 <jenkins-url> <username> <api-token>" >&2
+  echo "Vous pouvez aussi utiliser JENKINS_URL, JENKINS_USER et JENKINS_TOKEN." >&2
+  exit 1
+fi
 
-    stage('Read metadata') {
-      steps {
-        script {
-          def lines = readFile('releases.txt').readLines()
-          env.ODOO_URL = lines[0].split()[1]
-          env.PGADMIN_URL = lines[1].split()[1]
-          env.VERSION = lines[2].split()[1]
-          env.IMAGE = "${env.DOCKER_IMAGE_REPO}:${env.VERSION}"
-          echo "Read VERSION=${env.VERSION} ODOO_URL=${env.ODOO_URL} PGADMIN_URL=${env.PGADMIN_URL} IMAGE=${env.IMAGE}"
-        }
-      }
-    }
+for command in curl python3; do
+  if ! command -v "$command" >/dev/null 2>&1; then
+    echo "Commande requise introuvable: $command" >&2
+    exit 1
+  fi
+done
 
-    stage('Build & Push Docker image') {
-      steps {
-        withCredentials([
-          usernamePassword(
-            credentialsId: 'kady199-dockerhub',
-            usernameVariable: 'DH_USER',
-            passwordVariable: 'DH_PSW'
-          )
-        ]) {
-          sh '''
-            echo "$DH_PSW" | docker login -u "$DH_USER" --password-stdin
-            docker build -t "$IMAGE" .
-            docker push "$IMAGE"
-          '''
-        }
-      }
-    }
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TEMPLATE="${SCRIPT_DIR}/jobs/${JOB_NAME}.xml"
+if [[ ! -f "$TEMPLATE" ]]; then
+  echo "Fichier XML du job introuvable: $TEMPLATE" >&2
+  exit 1
+fi
 
-    stage('Smoke Test') {
-      steps {
-        sh '''
-          docker stop smoke-test || true
-          docker rm smoke-test || true
+JENKINS_URL="${JENKINS_URL%/}"
+AUTH=(-u "${JENKINS_USER}:${JENKINS_TOKEN}")
+HEADERS=(--header 'Content-Type: application/xml')
 
-          docker run -d \
-            --name smoke-test \
-            --network jenkins-net \
-            "$IMAGE"
+# Vérifie que Jenkins est joignable avec les identifiants fournis.
+if ! curl -fsS "${AUTH[@]}" "${JENKINS_URL}/api/json" >/dev/null; then
+  echo "Impossible de contacter Jenkins ou identifiants invalides: ${JENKINS_URL}" >&2
+  exit 1
+fi
 
-          echo "Waiting for application..."
+CRUMB_FIELD=""
+CRUMB_VALUE=""
+if CRUMB_JSON="$(curl -fsS "${AUTH[@]}" "${JENKINS_URL}/crumbIssuer/api/json" 2>/dev/null)"; then
+  read -r CRUMB_FIELD CRUMB_VALUE <<<"$(python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["crumbRequestField"], d["crumb"])' <<<"$CRUMB_JSON")"
+  HEADERS+=(--header "${CRUMB_FIELD}: ${CRUMB_VALUE}")
+fi
 
-          i=0
-          until curl -fs http://smoke-test:8080 >/dev/null 2>&1
-          do
-            i=$((i+1))
+# Jenkins impose UTF-8 pour les configurations XML.
+JOB_XML="$(mktemp)"
+python3 - "$TEMPLATE" "$REPOSITORY_URL" >"$JOB_XML" <<'PY'
+import sys
 
-            if [ "$i" -ge 20 ]; then
-              echo "Application failed to start"
-              docker logs smoke-test
-              exit 1
-            fi
+path, repository = sys.argv[1], sys.argv[2]
+xml = open(path, "r", encoding="utf-8").read()
+old_url = "https://github.com/kadybah199-devops/projet-fils-rouge.git"
+xml = xml.replace(old_url, repository)
+print(xml, end="")
+PY
 
-            echo "Waiting... ($i/20)"
-            sleep 3
-          done
+HTTP_CODE="$(curl -sS "${AUTH[@]}" -o /dev/null -w '%{http_code}' "${JENKINS_URL}/job/${JOB_NAME}/api/json" || true)"
 
-          echo "Smoke test passed!"
-        '''
-      }
-    }
+if [[ "$HTTP_CODE" == "200" ]]; then
+  echo "Le job existe déjà. Mise à jour de ${JOB_NAME}..."
+  curl -fsS "${AUTH[@]}" "${HEADERS[@]}" --data-binary "@${JOB_XML}" \
+    "${JENKINS_URL}/job/${JOB_NAME}/config.xml"
+else
+  echo "Création du job ${JOB_NAME}..."
+  curl -fsS "${AUTH[@]}" "${HEADERS[@]}" --data-binary "@${JOB_XML}" \
+    "${JENKINS_URL}/createItem?name=${JOB_NAME}"
+fi
 
-    stage('Deploy with Ansible') {
-      steps {
-        withCredentials([
-          sshUserPrivateKey(
-            credentialsId: 'jenkins-deploy-key',
-            keyFileVariable: 'ANSIBLE_SSH_KEY',
-            usernameVariable: 'SSH_USER'
-          )
-        ]) {
-          sh '''
-            ansible-playbook \
-              -i ansible/inventory.ini \
-              -u "$SSH_USER" \
-              --private-key "$ANSIBLE_SSH_KEY" \
-              -e "web_image=${IMAGE}" \
-              ansible/deploy.yml \
-              --ssh-common-args='-o StrictHostKeyChecking=no'
-          '''
-        }
-      }
-    }
+rm -f "$JOB_XML"
 
-    stage('Tag & Release') {
-      when {
-        allOf {
-          branch 'main'
-          expression { params.BUMP_VERSION }
-        }
-      }
-      steps {
-        script {
-          def cur = sh(script: "awk 'NR==3{print \$2}' releases.txt", returnStdout: true).trim()
-          echo "Current version: ${cur}"
-
-          def parts = cur.tokenize('.')
-          def major = (parts.size() > 0 ? parts[0] : '0').toInteger()
-          def minor = (parts.size() > 1 ? parts[1] : '0').toInteger()
-          def patch = (parts.size() > 2 ? parts[2] : '0').toInteger()
-
-          def newver = "${major}.${minor}.${patch + 1}"
-          echo "New version: ${newver}"
-
-          withCredentials([string(credentialsId: 'github-token', variable: 'GITHUB_TOKEN')]) {
-            sh """
-              sed -i 's/^VERSION .*/VERSION ${newver}/' releases.txt
-              git config user.email "jenkins@local"
-              git config user.name "jenkins"
-              git add releases.txt
-              git commit -m "Bump version to ${newver}"
-              git tag -a "v${newver}" -m "Release ${newver}"
-              git remote set-url origin "https://${GITHUB_TOKEN}@github.com/kadybah199-devops/projet-fils-rouge.git"
-              git push origin HEAD:main
-              git push origin --tags
-            """
-          }
-        }
-      }
-    }
-  }
-
-  post {
-    always {
-      echo 'Pipeline finished.'
-    }
-    success {
-      echo "Deployed image ${env.IMAGE}"
-    }
-    failure {
-      echo 'Pipeline failed.'
-    }
-  }
-}
+echo "Job Jenkins créé/mis à jour: ${JENKINS_URL}/job/${JOB_NAME}/"
