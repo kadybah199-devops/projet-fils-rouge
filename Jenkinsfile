@@ -65,7 +65,7 @@ pipeline {
 
           docker run -d \
             --name smoke-test \
-            --network jenkins-net \
+            --network jenkins-tools_default \
             "$IMAGE"
 
           SMOKE_IP="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' smoke-test)"
