@@ -1,392 +1,339 @@
-# Guide d'exécution — Projet Final DevOps IC GROUP
+# Projet fil rouge DevOps — IC GROUP
 
-Ce guide couvre l'enchaînement complet des trois parties du projet :
-conteneurisation de la webapp, pipeline CI/CD Jenkins + Ansible, et déploiement Kubernetes.
+Ce dépôt réunit une application Flask conteneurisée, un pipeline Jenkins/Ansible, les services Odoo et pgAdmin, ainsi que des manifests Kubernetes.
 
----
+## Deux façons de déployer
+
+| Parcours | Où tournent les conteneurs ? | Usage |
+|---|---|---|
+| **Local** | Docker sur le poste de développement, ou Vagrant/VirtualBox | Développement et démonstration sans serveur public |
+| **En ligne** | Machines Linux distantes ou cloud, pilotées par Jenkins et Ansible | Déploiement accessible par les adresses IP ou DNS des serveurs |
+
+> **Ce que fait actuellement le pipeline :** il construit et pousse l’image Flask sur Docker Hub, lance un smoke test, puis déploie Odoo sur le groupe Ansible `odoo` et pgAdmin sur le groupe `app`. Il ne lance pas encore automatiquement l’image Flask sur le serveur `app` ; la procédure manuelle est indiquée ci-dessous.
+
+## Sommaire
+
+- [Architecture et ports](#architecture-et-ports)
+- [Prérequis](#prérequis)
+- [Étape 1 — Configurer, construire et lancer la webapp](#étape-1--configurer-construire-et-lancer-la-webapp)
+- [Étape 2 — Lancer Odoo et pgAdmin](#étape-2--lancer-odoo-et-pgadmin)
+- [Étape 3 — Déployer avec Jenkins et Ansible](#étape-3--déployer-avec-jenkins-et-ansible)
+- [Étape 4 — Déployer sur Kubernetes](#étape-4--déployer-sur-kubernetes)
+- [Vérifier et arrêter les services](#vérifier-et-arrêter-les-services)
+- [Dépannage](#dépannage)
+
+## Architecture et ports
+
+| Service | Rôle | Local | En ligne avec le Vagrantfile |
+|---|---|---|---|
+| Jenkins | Pipeline CI/CD | VM Jenkins | `http://192.168.56.10:8080` |
+| Webapp Flask | Site vitrine | `http://localhost:8080` | `http://192.168.56.11:8080` après son lancement sur la VM app |
+| pgAdmin | Interface PostgreSQL | `http://localhost:5050` | `http://192.168.56.11:5050` |
+| Odoo | ERP | `http://localhost:8069` | `http://192.168.56.12:8069` |
+| Kubernetes | Services du projet | URL Minikube | URL du cluster, après adaptation des manifests |
+
+Les adresses `192.168.56.x` sont le réseau privé défini dans le `Vagrantfile`. Pour un cloud, remplace-les par les IP ou noms DNS de tes machines.
 
 ## Prérequis
 
-| Outil | Version minimale | Où l'installer |
-|---|---|---|
-| Docker + Docker Compose | 20.x / v2 | https://docs.docker.com/get-docker/ |
-| Ansible | 2.12+ | `pip install ansible` |
-| kubectl | 1.25+ | https://kubernetes.io/docs/tasks/tools/ |
-| minikube | 1.30+ | https://minikube.sigs.k8s.io/docs/start/ |
-| git | 2.x | natif ou https://git-scm.com |
-| Compte Docker Hub | — | https://hub.docker.com |
-| 3 serveurs Linux (AWS t2.micro / t2.medium ou VM) | Ubuntu 22.04 | AWS ou VirtualBox |
+### Parcours local
 
----
+- Git
+- Docker avec le plugin Docker Compose v2
+- Pour la maquette multi-VM : Vagrant et VirtualBox
+- Pour Kubernetes local : kubectl et Minikube
 
-## Partie 1 — Conteneurisation de la webapp Flask
+### Parcours en ligne
 
-### 1.1 Cloner le dépôt
+- Un compte Docker Hub et un dépôt accessible pour l’image `kady199/ic-webapp`
+- Une VM Jenkins et des machines Linux accessibles en SSH depuis Jenkins
+- Docker Engine et le plugin Compose v2 sur les machines qui exécutent les conteneurs
+- Ansible installé dans l’environnement d’exécution Jenkins
+- Des identifiants Jenkins configurés (voir l’étape 3)
+- Un cluster Kubernetes si tu suis le parcours Kubernetes en ligne
 
-```bash
-git clone https://github.com/<votre-user>/projet-fils-rouge.git
-cd projet-fils-rouge
-```
+## Étape 1 — Configurer, construire et lancer la webapp
 
-### 1.2 Vérifier releases.txt
+La configuration se trouve dans `releases.txt` :
 
-```
-cat releases.txt
-```
-
-Le fichier doit contenir exactement 3 lignes :
-
-```
-ODOO_URL https://www.odoo.com
-PGADMIN_URL https://www.pgadmin.org
-VERSION 1.0
-```
-
-### 1.3 Builder l'image ic-webapp:1.0
-
-```bash
-docker build -t ic-webapp:1.0 .
-```
-<img width="1019" height="279" alt="image" src="https://github.com/user-attachments/assets/d1b7f89e-f82f-48d4-a575-325948ea787a" />
-
-Le Dockerfile lit automatiquement `releases.txt` via `awk` pendant le build et injecte les URLs dans `/etc/profile.d/icenv.sh`.
-
-Vérifier que l'image est bien créée :
-
-```bash
-docker images | grep ic-webapp
-```
-<img width="1002" height="275" alt="image" src="https://github.com/user-attachments/assets/73f9dcac-ee82-41e2-8d2b-ad57cb73e6db" />
-<img width="1266" height="677" alt="image" src="https://github.com/user-attachments/assets/fec64661-50d0-42e0-927d-c8d90c1a97de" />
-
-### 1.4 Lancer le container de test
-
-```bash
-docker run -d --name test-ic-webapp -p 8080:8080 \
-  -e ODOO_URL=https://www.odoo.com \
-  -e PGADMIN_URL=https://www.pgadmin.org \
-  ic-webapp:1.0
-```
-
-<img width="1348" height="698" alt="image" src="https://github.com/user-attachments/assets/eae845ca-18ad-42e4-9350-ec685f4fb9f0" />
-
-
-Vérifier que le site vitrine est accessible :
-
-```bash
-curl -fsS http://localhost:8080/
-# ou ouvrir http://localhost:8080 dans un navigateur
-```
-
-Les liens vers Odoo et pgAdmin doivent apparaître sur la page.
-
-### 1.5 Supprimer le container de test
-
-```bash
-docker stop test-ic-webapp
-docker rm test-ic-webapp
-```
-
-### 1.6 Pousser l'image sur Docker Hub
-
-```bash
-docker login
-docker tag ic-webapp:1.0 kady199/ic-webapp:1.0
-docker push kady199/ic-webapp:1.0
-```
-<img width="597" height="265" alt="3" src="https://github.com/user-attachments/assets/2a2facf6-3622-43cd-aa5f-1f3d59487be7" />
-
----
-
-## Partie 2 — Pipeline CI/CD avec Jenkins et Ansible
-
-### 2.1 Mettre en place l'infrastructure (3 serveurs)
-
-| Serveur | Rôle | Type recommandé |
-|---|---|---|
-| Serveur 1 | Jenkins (CI/CD) | t2.medium, port 8080 ouvert |
-| Serveur 2 | Webapp vitrine + pgAdmin | t2.micro |
-| Serveur 3 | Odoo | t2.micro |
-
-Installer Docker sur les serveurs 2 et 3 :
-
-```bash
-curl -fsSL https://get.docker.com | sh
-sudo usermod -aG docker $USER
-sudo apt-get install -y docker-compose
-```
-
-### 2.2 Déployer Jenkins (Serveur 1)
-
-Sur le Serveur 1 :
-
-```bash
-cd jenkins-tools
-docker-compose up -d
-```
-<img width="1345" height="450" alt="image" src="https://github.com/user-attachments/assets/05b3577e-5d59-4411-b3a8-63eee71115d0" />
-
-Jenkins sera accessible sur `http://<IP-serveur1>:8080`.
-
-Récupérer le mot de passe initial :
-
-```bash
-docker ps
-docker exec -it <container_jenkins> cat /var/jenkins_home/secrets/initialAdminPassword
-
-```
-
-Installer les plugins recommandés lors du premier démarrage.
-
-### 2.3 Configurer les credentials Jenkins
-
-Dans **Manage Jenkins → Credentials → Global**, créer :
-
-| ID | Type | Valeur |
-|---|---|---|
-| `kady199-dockerhub` | Username/Password | Votre login Docker Hub |
-| `ansible-ssh-key` | SSH Private Key | Clé SSH privée vers serveurs 2 et 3 |
-| `github-token` | Secret text | Token GitHub (scope: repo) |
-
-### 2.4 Créer le job Jenkins
-
-Option A — via le script automatique :
-
-```bash
-./jenkins/seed_job.sh http://<IP-serveur1>:8080 admin <api_token>
-```
-
-Option B — manuellement dans l'interface Jenkins :
-- Nouveau projet → Pipeline
-- Définition : Pipeline script from SCM
-- SCM : Git, URL de votre dépôt
-- Script Path : `Jenkinsfile`
-
-### 2.5 Adapter l'inventaire Ansible
-
-Éditer `ansible/inventory.ini` avec les adresses IP réelles :
-
-```ini
-[app_servers]
-app1 ansible_host=<IP-serveur2> ansible_user=ubuntu
-
-[odoo_servers]
-odoo1 ansible_host=<IP-serveur3> ansible_user=ubuntu
-
-[all:vars]
-ansible_python_interpreter=/usr/bin/python3
-```
-
-### 2.6 Lancer le pipeline manuellement (première fois)
-
-Dans Jenkins, ouvrir le job `ic-webapp-pipeline` → **Build Now**.
-
-Le pipeline exécute dans l'ordre :
-1. **Checkout** — récupère le code depuis Git
-2. **Read metadata** — lit VERSION, ODOO_URL, PGADMIN_URL depuis `releases.txt`
-3. **Build & Push** — construit l'image `kady199/ic-webapp:<VERSION>` et la pousse sur Docker Hub
-4. **Smoke Test** — lance un container temporaire sur le port 8081 et teste avec `curl`
-5. **Deploy with Ansible** — exécute `ansible/deploy.yml` qui déploie Odoo et pgAdmin via les rôles
-6. **Tag & Release** — (optionnel, activé via le paramètre `BUMP_VERSION`)
-
-### 2.7 Tester le déploiement Ansible seul (optionnel)
-
-```bash
-cd ansible
-ansible-playbook -i inventory.ini deploy.yml \
-  --private-key /chemin/vers/cle_ssh \
-  -e "web_image=kady199/ic-webapp:1.0 version=1.0"
-```
-
-### 2.8 Déclencher automatiquement avec releases.txt v1.1
-
-Modifier `releases.txt` :
-
-```
+```text
 ODOO_URL https://www.odoo.com
 PGADMIN_URL https://www.pgadmin.org
 VERSION 1.1
 ```
 
-Committer et pousser :
+Le Dockerfile lit ce fichier pendant la construction de l’image. Avant de construire, indique les URL auxquelles les utilisateurs du site pourront réellement accéder. Pour le Vagrantfile fourni, par exemple :
 
-```bash
-git add releases.txt
-git commit -m "Bump version to 1.1"
-git push origin main
+```text
+ODOO_URL http://192.168.56.12:8069
+PGADMIN_URL http://192.168.56.11:5050
+VERSION 1.1
 ```
 
-Si un webhook GitHub est configuré sur Jenkins, le pipeline se déclenche automatiquement.
-Sinon, lancer manuellement depuis l'interface Jenkins.
+Pour une machine cloud, utilise plutôt ses noms DNS ou IP publiques. Évite `localhost` dans les liens d’une image déployée sur un serveur : dans le navigateur, `localhost` désigne l’ordinateur de la personne qui consulte le site.
 
-Vérifier que l'image `kady199/ic-webapp:1.1` apparaît sur Docker Hub et que les applications sont bien déployées.
+### Cas A — Local, avec un conteneur Docker
 
-### 2.9 Vérifier les applications déployées
+À la racine du dépôt :
 
-Sur Serveur 2 (webapp + pgAdmin) :
+```bash
+docker build -t ic-webapp:local .
+docker run -d --name ic-webapp-local -p 8080:8080 ic-webapp:local
+curl -fsS http://localhost:8080/
+```
+
+Ouvre ensuite `http://localhost:8080` dans le navigateur. Pour arrêter le conteneur :
+
+```bash
+docker stop ic-webapp-local
+docker rm ic-webapp-local
+```
+
+### Cas B — En ligne, avec Docker Hub
+
+Construis et publie l’image avec la version définie dans `releases.txt` :
+
+```bash
+docker login -u kady199
+docker build -t kady199/ic-webapp:1.1 .
+docker push kady199/ic-webapp:1.1
+```
+
+Le pipeline Jenkins réalise ces opérations automatiquement. Pour lancer l’image publiée sur la VM `app`, connecte-toi à cette VM puis exécute :
+
+```bash
+docker pull kady199/ic-webapp:1.1
+docker rm -f ic-webapp 2>/dev/null || true
+docker run -d \
+  --name ic-webapp \
+  --restart unless-stopped \
+  -p 8080:8080 \
+  kady199/ic-webapp:1.1
+```
+
+L’application sera accessible à `http://<IP-ou-DNS-de-app>:8080`. Remplace `1.1` par la valeur de `VERSION` dans `releases.txt`.
+
+## Étape 2 — Lancer Odoo et pgAdmin
+
+Les fichiers Compose de la racine permettent de démarrer les services localement. Les rôles Ansible fournissent les fichiers Compose pour les serveurs distants.
+
+### Cas A — Local, avec Docker Compose
+
+À la racine du dépôt :
+
+```bash
+docker compose -p odoo-local -f docker-compose.odoo.yml up -d
+docker compose -p pgadmin-local -f docker-compose.pgadmin.yml up -d
+```
+
+Vérifie les services :
+
+```bash
+docker compose -p odoo-local -f docker-compose.odoo.yml ps
+docker compose -p pgadmin-local -f docker-compose.pgadmin.yml ps
+```
+
+Ouvre `http://localhost:8069` pour Odoo et `http://localhost:5050` pour pgAdmin. Les identifiants de démonstration par défaut de pgAdmin sont `admin@local` / `admin`.
+
+Pour arrêter les services sans supprimer leurs volumes :
+
+```bash
+docker compose -p odoo-local -f docker-compose.odoo.yml down
+docker compose -p pgadmin-local -f docker-compose.pgadmin.yml down
+```
+
+### Cas B — En ligne, avec Ansible
+
+Le pipeline applique les rôles suivants :
+
+- `odoo_role` sur le groupe Ansible `odoo`
+- `pgadmin_role` sur le groupe Ansible `app`
+
+L’inventaire livré pour le lab Vagrant est `ansible/inventory.ini` :
+
+```ini
+[app]
+app1 ansible_host=192.168.56.11 ansible_user=vagrant
+
+[odoo]
+odoo1 ansible_host=192.168.56.12 ansible_user=vagrant
+```
+
+Pour des serveurs cloud, remplace les adresses par les IP/DNS et l’utilisateur SSH de tes machines (par exemple `ubuntu`). Jenkins doit pouvoir joindre ces hôtes sur le port SSH. Les ports web à rendre accessibles sont 8069 pour Odoo et 5050 pour pgAdmin ; limite l’accès aux interfaces d’administration aux réseaux autorisés.
+
+Les rôles utilisent des projets Compose séparés (`odoo` et `pgadmin`) afin que le nettoyage d’un service ne supprime pas l’autre. Les données persistantes sont placées sous `/opt/odoo/data` et `/opt/pgadmin/data` sur les hôtes.
+
+> Les mots de passe par défaut des rôles et des fichiers Compose sont destinés à un lab. Change-les avant un déploiement public et ne commite pas de secrets.
+
+## Étape 3 — Déployer avec Jenkins et Ansible
+
+### Cas A — Lab local avec Vagrant/VirtualBox
+
+Depuis la racine du dépôt sur la machine hôte :
+
+```bash
+vagrant up
+vagrant status
+```
+
+Les VM sont définies ainsi :
+
+- `jenkins` : `192.168.56.10`
+- `app` : `192.168.56.11`
+- `odoo` : `192.168.56.12`
+
+Démarre Jenkins dans la VM Jenkins :
+
+```bash
+vagrant ssh jenkins
+cd /vagrant/jenkins-tools
+docker compose up -d
+```
+
+Jenkins utilise le socket Docker de la VM pour construire et lancer les conteneurs. L’image Jenkins fournie n’inclut pas Ansible par défaut ; vérifie sa présence avec :
+
+```bash
+docker exec jenkins ansible-playbook --version
+```
+
+Si nécessaire, installe Ansible dans le conteneur en tant que root :
+
+```bash
+docker exec -u root jenkins bash -lc 'apt-get update && apt-get install -y ansible openssh-client'
+```
+
+Cette installation dans un conteneur existant n’est pas conservée après sa recréation. Pour un environnement durable, ajoute Ansible à une image Jenkins personnalisée.
+
+### Cas B — En ligne, avec des VM cloud
+
+Crée trois machines Linux (Jenkins, app/pgAdmin et Odoo), ou adapte le nombre de machines selon tes besoins. Installe Docker et Compose sur les hôtes de déploiement. Sur Jenkins, installe Docker CLI et Ansible et configure une clé SSH autorisée sur les serveurs app et Odoo.
+
+Mets à jour `ansible/inventory.ini` avec les hôtes cloud :
+
+```ini
+[app]
+app1 ansible_host=<IP-ou-DNS-app> ansible_user=<utilisateur-ssh>
+
+[odoo]
+odoo1 ansible_host=<IP-ou-DNS-odoo> ansible_user=<utilisateur-ssh>
+```
+
+Configure les règles réseau pour que Jenkins atteigne app et Odoo en SSH. Ouvre les ports 8080, 5050 et 8069 selon les services à exposer ; ne publie pas les interfaces d’administration sans contrôle d’accès.
+
+### Configurer les credentials et le job Jenkins
+
+Dans **Administrer Jenkins → Credentials → System → Global credentials**, crée :
+
+| ID | Type | Utilisation |
+|---|---|---|
+| `kady199-dockerhub` | Username with password | Connexion et push Docker Hub |
+| `ansible-ssh-key` | SSH Username with private key | Connexion aux machines app et Odoo ; utilisateur correspondant à l’inventaire |
+| `github-token` | Secret text | Push Git et tag lorsque `BUMP_VERSION` est activé |
+
+Dans Jenkins, crée un job Pipeline avec **Pipeline script from SCM** :
+
+- SCM : Git
+- URL : `https://github.com/kadybah199-devops/projet-fils-rouge.git`
+- Branche : `*/main`
+- Script Path : `Jenkinsfile`
+- Décoche **Lightweight checkout** si le chargement du Jenkinsfile échoue avec une erreur GitSCMFileSystem.
+
+Le pipeline exécute le checkout, lit la version, construit et pousse l’image, lance un smoke test, puis exécute `ansible/deploy.yml`. `Tag & Release` s’exécute uniquement sur `main` avec le paramètre `BUMP_VERSION` activé. Un webhook GitHub est nécessaire pour déclencher le job à chaque push ; sinon, utilise **Build Now**.
+
+Pour lancer le job de seed depuis la VM ou une machine qui joint Jenkins, le script accepte l’URL, le nom d’utilisateur et un token API. Évite de mettre le token directement dans la ligne de commande (historique du shell) ; la création manuelle du job ci-dessus est une alternative.
+
+### Vérifier le déploiement en ligne
+
+Sur la VM Odoo :
+
 ```bash
 docker ps
-curl http://localhost:8080/       # Site vitrine
-curl http://localhost:5050/       # pgAdmin
+curl -I http://localhost:8069/
 ```
 
-Sur Serveur 3 (Odoo) :
+Sur la VM app :
+
 ```bash
 docker ps
-curl http://localhost:8069/       # Odoo
+curl -I http://localhost:5050/
 ```
 
----
+Après le démarrage manuel de l’image Flask sur app :
 
-## Partie 3 — Déploiement Kubernetes sur Minikube
+```bash
+curl -I http://localhost:8080/
+```
 
-### 3.1 Démarrer Minikube
+Depuis le poste client, remplace `localhost` par l’IP ou le DNS du serveur.
+
+## Étape 4 — Déployer sur Kubernetes
+
+### Cas A — Local, avec Minikube
+
+Démarre Minikube puis vérifie le cluster :
 
 ```bash
 minikube start --driver=docker
 minikube status
 ```
 
-### 3.2 Créer le namespace icgroup
+Applique les manifests du dépôt (namespace, stockage, PostgreSQL, Odoo et pgAdmin) dans l’ordre indiqué par les fichiers :
 
 ```bash
 kubectl apply -f k8s/namespace.yaml
-kubectl get namespace icgroup
+kubectl apply -f k8s/
+kubectl get pods,svc,pvc -n icgroup
 ```
 
-### 3.3 Créer les volumes persistants (PV + PVC)
-
-Créer les répertoires de stockage sur l'hôte Minikube :
-
-```bash
-minikube ssh "sudo mkdir -p /mnt/data/odoo/filestore /mnt/data/odoo/postgres /mnt/data/pgadmin"
-```
-
-Appliquer les manifests PV/PVC :
-
-```bash
-kubectl apply -f k8s/odoo-pv-pvc.yaml
-kubectl apply -f k8s/postgres-pv-pvc.yaml
-kubectl apply -f k8s/pgadmin-pv-pvc.yaml
-
-kubectl get pv,pvc -n icgroup
-```
-
-Les PVC doivent passer en statut `Bound`.
-
-### 3.4 Déployer PostgreSQL
-
-```bash
-kubectl apply -f k8s/postgres-deployment.yaml
-kubectl get pods -n icgroup -l app=postgres
-kubectl get svc -n icgroup postgres-service
-```
-
-Attendre que le pod soit `Running` avant de continuer.
-
-### 3.5 Déployer Odoo
-
-```bash
-kubectl apply -f k8s/odoo-deployment.yaml
-kubectl get pods -n icgroup -l app=odoo
-kubectl get svc -n icgroup odoo-service
-```
-
-Récupérer l'URL d'accès :
+Attends que les PVC soient `Bound` et que les pods soient `Running`. Récupère les URL locales :
 
 ```bash
 minikube service odoo-service -n icgroup --url
-```
-
-Ouvrir l'URL dans un navigateur pour vérifier Odoo.
-
-### 3.6 Déployer pgAdmin
-
-Appliquer le ConfigMap (servers.json) puis le déploiement :
-
-```bash
-kubectl apply -f k8s/pgadmin-configmap.yaml
-kubectl apply -f k8s/pgadmin-deployment.yaml
-
-kubectl get pods -n icgroup -l app=pgadmin
-kubectl get svc -n icgroup pgadmin-service
-```
-
-Récupérer l'URL d'accès :
-
-```bash
 minikube service pgadmin-service -n icgroup --url
 ```
 
-Se connecter avec `admin@local` / `admin`. La connexion à la base Odoo doit apparaître automatiquement dans le panneau de gauche (grâce au `servers.json` monté via ConfigMap).
+### Cas B — En ligne, avec un cluster Kubernetes
 
-### 3.7 Vérifier l'ensemble des ressources
+Les manifests fournis sont conçus pour le lab Minikube. Avant de les appliquer à un cluster cloud, adapte les volumes persistants au StorageClass du fournisseur, remplace les valeurs de démonstration par des Secrets Kubernetes, et expose les services via un LoadBalancer ou Ingress avec TLS. Une fois le contexte kubectl configuré sur le cluster cible, valide les manifests et applique-les depuis `k8s/`.
 
-```bash
-kubectl get all -n icgroup
-kubectl get pv,pvc -n icgroup
-kubectl get configmap -n icgroup
-```
+Les manifests ne configurent pas à eux seuls un cluster cloud, son stockage ni son DNS.
 
-Vérifier que chaque ressource porte le label `env=prod` :
+## Vérifier et arrêter les services
+
+### Docker Compose
 
 ```bash
-kubectl get all -n icgroup --show-labels
+docker compose -p odoo-local -f docker-compose.odoo.yml ps
+docker compose -p pgadmin-local -f docker-compose.pgadmin.yml ps
+docker compose -p odoo-local -f docker-compose.odoo.yml logs --tail=100
+docker compose -p pgadmin-local -f docker-compose.pgadmin.yml logs --tail=100
 ```
 
-### 3.8 Tester la persistance des données
+Pour arrêter sans effacer les données, utilise `docker compose ... down` **sans** `-v`. N’utilise pas `docker volume prune` si tu veux conserver les données.
 
-Supprimer les pods et vérifier que les données survivent au redémarrage :
+### Kubernetes
 
 ```bash
-kubectl delete pod -n icgroup -l app=postgres
-# Le pod se recrée automatiquement (contrôlé par le Deployment)
-kubectl get pods -n icgroup -w
-# Vérifier que les données Odoo sont toujours présentes après reconnexion
+kubectl get all,pvc -n icgroup
+kubectl get events -n icgroup --sort-by=.lastTimestamp
+kubectl logs -n icgroup deployment/odoo-deployment
 ```
 
-### 3.9 Nettoyage (fin de démonstration)
+## Dépannage
 
-```bash
-kubectl delete -f k8s/ -n icgroup
-kubectl delete namespace icgroup
-minikube stop
-```
+- **Le pipeline réussit mais Odoo n’apparaît pas :** vérifie `docker ps -a` et `docker compose -p odoo -f /tmp/odoo-docker-compose.yml ps -a` sur l’hôte Odoo. Consulte les logs du conteneur et vérifie `http://<IP-ODOO>:8069`.
+- **Conflit de nom de conteneur :** un ancien conteneur peut encore utiliser `odoo_container` ou `pgadmin_container`. Inspecte-le avant de le supprimer ; ne supprime pas ses volumes sans sauvegarde.
+- **Ansible ne joint pas les VM :** contrôle l’inventaire, l’utilisateur SSH, la clé Jenkins, le réseau et le port 22.
+- **Le smoke test Jenkins échoue :** le conteneur temporaire doit partager un réseau Docker avec Jenkins ; le Jenkinsfile utilise `jenkins-tools_default`.
+- **Docker fonctionne sur l’hôte mais pas dans Jenkins :** vérifie le montage du socket `/var/run/docker.sock` et la présence du binaire Docker dans le conteneur Jenkins.
+- **Le job ne se déclenche pas après un push :** vérifie le webhook GitHub ; sans webhook, lance le job avec **Build Now**.
 
----
+## Arborescence utile
 
-## Récapitulatif des ports d'accès
-
-| Application | Environnement Docker Compose | Environnement Kubernetes |
-|---|---|---|
-| Site vitrine Flask | `http://<serveur2>:8080` | — |
-| Odoo | `http://<serveur3>:8069` | `minikube service odoo-service -n icgroup --url` |
-| pgAdmin | `http://<serveur2>:5050` | `minikube service pgadmin-service -n icgroup --url` |
-| Jenkins | `http://<serveur1>:8080` | — |
-
----
-
-## Credentials Jenkins requis (récapitulatif)
-
-| ID credential | Type | Usage |
-|---|---|---|
-| `kady199-dockerhub` | Username/Password | Push de l'image Docker Hub |
-| `ansible-ssh-key` | SSH Private Key | Connexion SSH aux serveurs distants |
-| `github-token` | Secret text | Push Git (Tag & Release) |
-
----
-
-## Identification des ressources Kubernetes (Architecture A…H)
-
-En se basant sur l'architecture Minikube à un seul nœud :
-
-| Ressource | Type K8s | Rôle |
-|---|---|---|
-| A | Namespace `icgroup` | Isolation logique de toutes les ressources du projet |
-| B | Deployment `postgres-deployment` | Gère le pod PostgreSQL, assure la relance automatique |
-| C | Service `postgres-service` (ClusterIP) | Expose PostgreSQL en interne au cluster (port 5432) |
-| D | Deployment `odoo-deployment` | Gère le pod Odoo 13.0 |
-| E | Service `odoo-service` (NodePort 30069) | Expose Odoo vers l'extérieur |
-| F | Deployment `pgadmin-deployment` | Gère le pod pgAdmin |
-| G | Service `pgadmin-service` (NodePort 30500) | Expose pgAdmin vers l'extérieur |
-| H | PersistentVolume + PersistentVolumeClaim | Assure la persistance des données (Odoo, Postgres, pgAdmin) |
+- `Dockerfile`, `app.py`, `templates/` : webapp Flask
+- `releases.txt` : URL affichées par la webapp et numéro de version
+- `docker-compose.odoo.yml`, `docker-compose.pgadmin.yml` : parcours Compose local
+- `Jenkinsfile`, `jenkins-tools/`, `jenkins/` : serveur et job Jenkins
+- `ansible/inventory.ini`, `ansible/deploy.yml`, `ansible/roles/` : déploiement distant
+- `Vagrantfile`, `scripts/install_docker.sh` : lab multi-VM local
+- `k8s/` : manifests Kubernetes du lab Minikube
