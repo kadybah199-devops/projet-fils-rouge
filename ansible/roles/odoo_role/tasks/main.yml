@@ -11,7 +11,7 @@
     mode: '0777'
 
 - name: Launch Odoo with docker compose
-  command: docker compose -f /tmp/odoo-docker-compose.yml up -d --remove-orphans
+  command: docker compose -p odoo -f /tmp/odoo-docker-compose.yml up -d --remove-orphans
 
 #- name: Launch Odoo with docker-compose
  # command: docker-compose -f /tmp/odoo-docker-compose.yml up -d

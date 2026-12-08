@@ -16,5 +16,5 @@
    # chdir: /
 
 - name: Launch PgAdmin with docker compose
-  command: docker compose -f /tmp/pgadmin-docker-compose.yml up -d --remove-orphans
+  command: docker compose -p pgadmin -f /tmp/pgadmin-docker-compose.yml up -d --remove-orphans
   # Optionnel : ajouter become: true si nécessaire

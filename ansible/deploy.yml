@@ -1,11 +1,12 @@
 ---
-- name: Deploy web app, Odoo and PgAdmin
-  hosts: all
+- name: Deploy Odoo
+  hosts: odoo
   become: true
-
-  vars:
-    web_image: "kady199/ic-webapp:1.0"
-
   roles:
     - odoo_role
+
+- name: Deploy PgAdmin
+  hosts: app
+  become: true
+  roles:
     - pgadmin_role
