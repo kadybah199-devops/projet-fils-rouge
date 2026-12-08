@@ -39,21 +39,9 @@ pipeline {
       }
     }
 
-    stage('Build & Push Docker image') {
+    stage('Build Docker image') {
       steps {
-        withCredentials([
-          usernamePassword(
-            credentialsId: 'kady199-dockerhub',
-            usernameVariable: 'DH_USER',
-            passwordVariable: 'DH_PSW'
-          )
-        ]) {
-          sh '''
-            echo "$DH_PSW" | docker login -u "$DH_USER" --password-stdin
-            docker build -t "$IMAGE" .
-            docker push "$IMAGE"
-          '''
-        }
+        sh 'docker build -t "$IMAGE" .'
       }
     }
 
@@ -95,6 +83,23 @@ pipeline {
       }
     }
 
+    stage('Push Docker image') {
+      steps {
+        withCredentials([
+          usernamePassword(
+            credentialsId: 'kady199-dockerhub',
+            usernameVariable: 'DH_USER',
+            passwordVariable: 'DH_PSW'
+          )
+        ]) {
+          sh '''
+            echo "$DH_PSW" | docker login -u "$DH_USER" --password-stdin
+            docker push "$IMAGE"
+          '''
+        }
+      }
+    }
+
     stage('Deploy with Ansible') {
       steps {
         withCredentials([
@@ -110,6 +115,8 @@ pipeline {
               -u "$SSH_USER" \
               --private-key "$ANSIBLE_SSH_KEY" \
               -e "web_image=${IMAGE}" \
+              -e "webapp_odoo_url=${ODOO_URL}" \
+              -e "webapp_pgadmin_url=${PGADMIN_URL}" \
               ansible/deploy.yml \
               --ssh-common-args='-o StrictHostKeyChecking=no'
           '''

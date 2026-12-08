@@ -9,7 +9,7 @@ Ce dépôt réunit une application Flask conteneurisée, un pipeline Jenkins/Ans
 | **Local** | Docker sur le poste de développement, ou Vagrant/VirtualBox | Développement et démonstration sans serveur public |
 | **En ligne** | Machines Linux distantes ou cloud, pilotées par Jenkins et Ansible | Déploiement accessible par les adresses IP ou DNS des serveurs |
 
-> **Ce que fait actuellement le pipeline :** il construit et pousse l’image Flask sur Docker Hub, lance un smoke test, puis déploie Odoo sur le groupe Ansible `odoo` et pgAdmin sur le groupe `app`. Il ne lance pas encore automatiquement l’image Flask sur le serveur `app` ; la procédure manuelle est indiquée ci-dessous.
+> **Ce que fait actuellement le pipeline :** il construit l’image Flask localement, lance son smoke test, pousse l’image sur Docker Hub après succès, puis déploie Odoo sur le groupe Ansible `odoo` et pgAdmin ainsi que la webapp Flask sur le groupe `app`.
 
 ## Sommaire
 
@@ -100,16 +100,12 @@ docker build -t kady199/ic-webapp:1.1 .
 docker push kady199/ic-webapp:1.1
 ```
 
-Le pipeline Jenkins réalise ces opérations automatiquement. Pour lancer l’image publiée sur la VM `app`, connecte-toi à cette VM puis exécute :
+Le pipeline Jenkins réalise ces opérations automatiquement, puis Ansible lance `ic-webapp` sur la VM `app` avec la version publiée et les URL de `releases.txt`.
+
+Pour vérifier le déploiement sans lancer un autre conteneur manuellement :
 
 ```bash
-docker pull kady199/ic-webapp:1.1
-docker rm -f ic-webapp 2>/dev/null || true
-docker run -d \
-  --name ic-webapp \
-  --restart unless-stopped \
-  -p 8080:8080 \
-  kady199/ic-webapp:1.1
+curl -I http://192.168.56.11:8080/
 ```
 
 L’application sera accessible à `http://<IP-ou-DNS-de-app>:8080`. Remplace `1.1` par la valeur de `VERSION` dans `releases.txt`.
@@ -165,6 +161,8 @@ Pour des serveurs cloud, remplace les adresses par les IP/DNS et l’utilisateur
 Les rôles utilisent des projets Compose séparés (`odoo` et `pgadmin`) afin que le nettoyage d’un service ne supprime pas l’autre. Les données persistantes sont placées sous `/opt/odoo/data` et `/opt/pgadmin/data` sur les hôtes.
 
 > Les mots de passe par défaut des rôles et des fichiers Compose sont destinés à un lab. Change-les avant un déploiement public et ne commite pas de secrets.
+
+Le rôle `pgadmin_role` rend `/opt/pgadmin/servers.json` puis le monte en lecture seule dans `/pgadmin4/servers.json`. Pour le lab, la connexion pointe vers `192.168.56.12:5432` (PostgreSQL Odoo) ; adapte `pgadmin_db_host` pour un environnement cloud. En local, `pgadmin/servers.json` pointe vers le service Compose `db` sur le réseau partagé `odoo_net`.
 
 ## Étape 3 — Déployer avec Jenkins et Ansible
 
@@ -239,7 +237,7 @@ Dans Jenkins, crée un job Pipeline avec **Pipeline script from SCM** :
 - Script Path : `Jenkinsfile`
 - Décoche **Lightweight checkout** si le chargement du Jenkinsfile échoue avec une erreur GitSCMFileSystem.
 
-Le pipeline exécute le checkout, lit la version, construit et pousse l’image, lance un smoke test, puis exécute `ansible/deploy.yml`. `Tag & Release` s’exécute uniquement sur `main` avec le paramètre `BUMP_VERSION` activé. Un webhook GitHub est nécessaire pour déclencher le job à chaque push ; sinon, utilise **Build Now**.
+Le pipeline exécute le checkout, lit la version, construit l’image, lance le smoke test, pousse l’image sur Docker Hub uniquement après succès, puis exécute `ansible/deploy.yml`. `Tag & Release` s’exécute uniquement sur `main` avec le paramètre `BUMP_VERSION` activé. Un webhook GitHub est nécessaire pour déclencher le job à chaque push ; sinon, utilise **Build Now**.
 
 Pour lancer le job de seed depuis la VM ou une machine qui joint Jenkins, le script accepte l’URL, le nom d’utilisateur et un token API. Évite de mettre le token directement dans la ligne de commande (historique du shell) ; la création manuelle du job ci-dessus est une alternative.
 
@@ -257,15 +255,8 @@ Sur la VM app :
 ```bash
 docker ps
 curl -I http://localhost:5050/
-```
-
-Après le démarrage manuel de l’image Flask sur app :
-
-```bash
 curl -I http://localhost:8080/
 ```
-
-Depuis le poste client, remplace `localhost` par l’IP ou le DNS du serveur.
 
 ## Étape 4 — Déployer sur Kubernetes
 
@@ -389,7 +380,7 @@ Ne montre pas de mot de passe, token, clé privée SSH ou autre secret dans les 
 
 #### 3.4 Build, push et smoke test
 > **📷 Capture à insérer ici :** `docs/captures/09-build-push-smoke.png`  
-> **Description :** Montrer Build & Push Docker image et Smoke Test en succès. Masquer toute valeur de credential.
+> **Description :** Montrer Build Docker image, Smoke Test puis Push Docker image en succès. Masquer toute valeur de credential.
 
 #### 3.5 Déploiement Ansible
 > **📷 Capture à insérer ici :** `docs/captures/10-ansible-deploy.png`  
@@ -405,15 +396,5 @@ Ne montre pas de mot de passe, token, clé privée SSH ou autre secret dans les 
 
 #### 3.8 Vérification de la webapp sur la VM
 > **📷 Capture à insérer ici :** `docs/captures/13-webapp-vm.png`  
-> **Description :** Si l’image Flask a été lancée manuellement sur la VM app, montrer le conteneur et le site sur `http://192.168.56.11:8080`. Le pipeline actuel ne réalise pas encore ce lancement automatiquement.
-
-### Étape 4 — Kubernetes local avec Minikube
-
-#### 4.1 Cluster et ressources
-> **📷 Capture à insérer ici :** `docs/captures/14-kubernetes-ressources.png`  
-> **Description :** Montrer Minikube actif et les pods, services et PVC du namespace `icgroup` en état attendu.
-
-#### 4.2 Interfaces Kubernetes
-> **📷 Capture à insérer ici :** `docs/captures/15-kubernetes-apps.png`  
-> **Description :** Montrer les URL retournées par `minikube service` et une interface accessible. Ne pas afficher de secret.
+> **Description :** Montrer le conteneur `ic-webapp` créé automatiquement par Ansible sur la VM app et le site sur `http://192.168.56.11:8080`.
 

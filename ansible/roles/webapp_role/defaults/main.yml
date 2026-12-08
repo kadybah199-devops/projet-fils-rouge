@@ -1,0 +1,5 @@
+---
+web_image: "kady199/ic-webapp:1.1"
+webapp_port: 8080
+webapp_odoo_url: "http://192.168.56.12:8069"
+webapp_pgadmin_url: "http://192.168.56.11:5050"

@@ -14,9 +14,12 @@ services:
       - ./pgadmin/servers.json:/pgadmin4/servers.json:ro
     networks:
       - pg_net
+      - odoo_net
 
 volumes:
   pgadmin_data:
 
 networks:
   pg_net:
+  odoo_net:
+    external: true

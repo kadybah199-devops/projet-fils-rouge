@@ -9,4 +9,8 @@ pgadmin_container_name: "pgadmin_container"
 pgadmin_port: 5050
 pgadmin_default_email: "admin@example.com"
 pgadmin_default_password: "admin"
-pgadmin_servers_json_host_path: ""
+pgadmin_servers_json_host_path: "/opt/pgadmin/servers.json"
+pgadmin_db_host: "192.168.56.12"
+pgadmin_db_port: 5432
+pgadmin_db_maintenance: "postgres"
+pgadmin_db_user: "odoo"

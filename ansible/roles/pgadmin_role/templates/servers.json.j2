@@ -1,0 +1,14 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Odoo-DB",
+      "Group": "Odoo",
+      "Host": "{{ pgadmin_db_host }}",
+      "Port": {{ pgadmin_db_port }},
+      "MaintenanceDB": "{{ pgadmin_db_maintenance }}",
+      "Username": "{{ pgadmin_db_user }}",
+      "SSLMode": "prefer",
+      "Comment": "Preconfigured Odoo PostgreSQL connection"
+    }
+  }
+}

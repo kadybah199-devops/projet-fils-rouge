@@ -10,6 +10,10 @@ services:
       POSTGRES_PASSWORD: ${ODOO_DB_PASSWORD:-odoo}
     volumes:
       - odoo_db_data:/var/lib/postgresql/data
+    networks:
+      - odoo_net
+    ports:
+      - "5432:5432"
 
   odoo:
     image: odoo:13.0
@@ -35,3 +39,4 @@ volumes:
 
 networks:
   odoo_net:
+    name: odoo_net

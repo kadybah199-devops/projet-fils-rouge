@@ -12,6 +12,9 @@ services:
     volumes:
       - {{ odoo_db_volume | default('odoo_db_data') }}:/var/lib/postgresql/data
 
+    ports:
+      - "{{ odoo_db_port | default(5432) }}:5432"
+
   {{ odoo_service_name }}:
     image: {{ odoo_image }}
     container_name: {{ odoo_container_name }}

@@ -10,3 +10,4 @@
   become: true
   roles:
     - pgadmin_role
+    - webapp_role

@@ -1,0 +1,26 @@
+---
+- name: Pull the Flask webapp image
+  command: "docker pull {{ web_image }}"
+
+- name: Remove an existing Flask container
+  command: docker rm -f ic-webapp
+  failed_when: false
+  changed_when: false
+
+- name: Run the Flask webapp container
+  command:
+    argv:
+      - docker
+      - run
+      - -d
+      - --name
+      - ic-webapp
+      - --restart
+      - unless-stopped
+      - -p
+      - "{{ webapp_port }}:8080"
+      - -e
+      - "ODOO_URL={{ webapp_odoo_url }}"
+      - -e
+      - "PGADMIN_URL={{ webapp_pgadmin_url }}"
+      - "{{ web_image }}"
