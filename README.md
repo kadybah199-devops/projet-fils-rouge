@@ -21,6 +21,7 @@ Ce dépôt réunit une application Flask conteneurisée, un pipeline Jenkins/Ans
 - [Étape 4 — Déployer sur Kubernetes](#étape-4--déployer-sur-kubernetes)
 - [Vérifier et arrêter les services](#vérifier-et-arrêter-les-services)
 - [Dépannage](#dépannage)
+- [Captures du TP — parcours local](#captures-du-tp--parcours-local)
 
 ## Architecture et ports
 
@@ -337,3 +338,82 @@ kubectl logs -n icgroup deployment/odoo-deployment
 - `ansible/inventory.ini`, `ansible/deploy.yml`, `ansible/roles/` : déploiement distant
 - `Vagrantfile`, `scripts/install_docker.sh` : lab multi-VM local
 - `k8s/` : manifests Kubernetes du lab Minikube
+
+## Captures du TP — parcours local
+
+Utilise cette liste comme plan de compte rendu. Crée le dossier `docs/captures/`, prends une capture à chaque étape, puis remplace chaque emplacement ci-dessous par l’image correspondante. Exemple :
+
+```markdown
+![Image Docker construite localement](docs/captures/02-image-docker.png)
+```
+
+Ne montre pas de mot de passe, token, clé privée SSH ou autre secret dans les captures.
+
+### Étape 1 — Webapp Flask
+
+#### 1.1 Configuration du projet
+> **📷 Capture à insérer ici :** `docs/captures/01-configuration-releases.png`  
+> **Description :** Montrer `releases.txt` avec les URL locales d’Odoo et de pgAdmin et la version de l’image.
+
+#### 1.2 Construction de l’image
+> **📷 Capture à insérer ici :** `docs/captures/02-build-image.png`  
+> **Description :** Montrer la commande `docker build` terminée sans erreur et l’image `ic-webapp:local` visible dans `docker images`.
+
+#### 1.3 Lancement et test local
+> **📷 Capture à insérer ici :** `docs/captures/03-webapp-locale.png`  
+> **Description :** Montrer le conteneur Flask en cours d’exécution et la page d’accueil ouverte sur `http://localhost:8080`.
+
+### Étape 2 — Odoo et pgAdmin
+
+#### 2.1 Odoo et PostgreSQL avec Compose
+> **📷 Capture à insérer ici :** `docs/captures/04-odoo-compose.png`  
+> **Description :** Montrer les services Odoo et PostgreSQL actifs avec `docker compose ps`, puis l’interface Odoo accessible sur `http://localhost:8069`.
+
+#### 2.2 pgAdmin avec Compose
+> **📷 Capture à insérer ici :** `docs/captures/05-pgadmin-compose.png`  
+> **Description :** Montrer le conteneur pgAdmin actif et la page de connexion ouverte sur `http://localhost:5050`. Masquer le mot de passe s’il apparaît.
+
+### Étape 3 — Lab local Vagrant, Jenkins et Ansible
+
+#### 3.1 Machines virtuelles du lab
+> **📷 Capture à insérer ici :** `docs/captures/06-vagrant-status.png`  
+> **Description :** Montrer `vagrant status` avec les VM Jenkins, app et Odoo démarrées.
+
+#### 3.2 Jenkins et configuration du job
+> **📷 Capture à insérer ici :** `docs/captures/07-jenkins-job.png`  
+> **Description :** Montrer le job `ic-webapp-pipeline` configuré pour lire `Jenkinsfile` depuis la branche `main`. Ne pas afficher les credentials.
+
+#### 3.3 Checkout et lecture des métadonnées
+> **📷 Capture à insérer ici :** `docs/captures/08-checkout-metadata.png`  
+> **Description :** Montrer les étapes Checkout et Read metadata réussies, avec la version et les URL lues depuis `releases.txt`.
+
+#### 3.4 Build, push et smoke test
+> **📷 Capture à insérer ici :** `docs/captures/09-build-push-smoke.png`  
+> **Description :** Montrer Build & Push Docker image et Smoke Test en succès. Masquer toute valeur de credential.
+
+#### 3.5 Déploiement Ansible
+> **📷 Capture à insérer ici :** `docs/captures/10-ansible-deploy.png`  
+> **Description :** Montrer le déploiement terminé sans échec pour les hôtes prévus : Odoo sur le groupe `odoo` et pgAdmin sur le groupe `app`.
+
+#### 3.6 Vérification d’Odoo sur la VM
+> **📷 Capture à insérer ici :** `docs/captures/11-odoo-vm.png`  
+> **Description :** Montrer `docker ps` avec `odoo_container` et `odoo_db`, puis Odoo accessible sur `http://192.168.56.12:8069`.
+
+#### 3.7 Vérification de pgAdmin sur la VM
+> **📷 Capture à insérer ici :** `docs/captures/12-pgadmin-vm.png`  
+> **Description :** Montrer `pgadmin_container` actif sur la VM app et l’interface accessible sur `http://192.168.56.11:5050`.
+
+#### 3.8 Vérification de la webapp sur la VM
+> **📷 Capture à insérer ici :** `docs/captures/13-webapp-vm.png`  
+> **Description :** Si l’image Flask a été lancée manuellement sur la VM app, montrer le conteneur et le site sur `http://192.168.56.11:8080`. Le pipeline actuel ne réalise pas encore ce lancement automatiquement.
+
+### Étape 4 — Kubernetes local avec Minikube
+
+#### 4.1 Cluster et ressources
+> **📷 Capture à insérer ici :** `docs/captures/14-kubernetes-ressources.png`  
+> **Description :** Montrer Minikube actif et les pods, services et PVC du namespace `icgroup` en état attendu.
+
+#### 4.2 Interfaces Kubernetes
+> **📷 Capture à insérer ici :** `docs/captures/15-kubernetes-apps.png`  
+> **Description :** Montrer les URL retournées par `minikube service` et une interface accessible. Ne pas afficher de secret.
+
