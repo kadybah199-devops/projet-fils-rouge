@@ -1,3 +1,3 @@
-ODOO_URL https://www.odoo.com
-PGADMIN_URL https://www.pgadmin.org
+ODOO_URL http://192.168.56.12:8069
+PGADMIN_URL http://192.168.56.11:5050
 VERSION 1.1
