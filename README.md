@@ -2,17 +2,10 @@
 
 Ce dépôt réunit une application Flask conteneurisée, un pipeline Jenkins/Ansible, les services Odoo et pgAdmin, ainsi que des manifests Kubernetes.
 
-## Deux façons de déployer
-
-| Parcours | Où tournent les conteneurs ? | Usage |
-|---|---|---|
-| **Local** | Docker sur le poste de développement, ou Vagrant/VirtualBox | Développement et démonstration sans serveur public |
-| **En ligne** | Machines Linux distantes ou cloud, pilotées par Jenkins et Ansible | Déploiement accessible par les adresses IP ou DNS des serveurs |
-
-> **Ce que fait actuellement le pipeline :** il construit l’image Flask localement, lance son smoke test, pousse l’image sur Docker Hub après succès, puis déploie Odoo sur le groupe Ansible `odoo` et pgAdmin ainsi que la webapp Flask sur le groupe `app`.
-
 ## Sommaire
 
+- [Deux parcours de déploiement](#deux-parcours-de-déploiement)
+- [Contrôle de conformité du TP](#contrôle-de-conformité-du-tp)
 - [Architecture et ports](#architecture-et-ports)
 - [Prérequis](#prérequis)
 - [Étape 1 — Configurer, construire et lancer la webapp](#étape-1--configurer-construire-et-lancer-la-webapp)
@@ -22,6 +15,40 @@ Ce dépôt réunit une application Flask conteneurisée, un pipeline Jenkins/Ans
 - [Vérifier et arrêter les services](#vérifier-et-arrêter-les-services)
 - [Dépannage](#dépannage)
 - [Captures du TP — parcours local](#captures-du-tp--parcours-local)
+
+## Deux parcours de déploiement
+
+Choisis **un seul parcours pour ta démonstration principale**. Les deux utilisent les mêmes fichiers applicatifs, mais leur niveau d’exposition et leurs prérequis diffèrent.
+
+| Critère | Parcours A — Déploiement local | Parcours B — Déploiement en ligne |
+|---|---|---|
+| **Infrastructure** | Docker Compose sur le poste ou trois VM Vagrant/VirtualBox | VM ou machines cloud accessibles en SSH |
+| **Accès** | `localhost` ou réseau privé `192.168.56.x` | Adresse publique ou DNS du serveur |
+| **CI/CD** | Jenkins dans la VM locale | Jenkins sur une VM serveur ou un Jenkins hébergé |
+| **Sécurité** | Lab uniquement | Secrets, pare-feu, TLS et mots de passe à modifier |
+| **Objectif** | Développer, tester et produire les captures du rapport | Déployer et vérifier depuis les hôtes distants |
+
+> **Important :** les liens générés dans l’image Flask viennent de `releases.txt`. Pour le parcours local Vagrant, utilise les adresses privées ci-dessus ; pour le parcours en ligne, utilise les URL réellement joignables depuis le navigateur.
+
+## Contrôle de conformité du TP
+
+Le projet est aligné sur les consignes principales :
+
+- `releases.txt` contient exactement trois lignes à deux colonnes : ODOO_URL, PGADMIN_URL et VERSION.
+- Le pipeline lit ces trois valeurs, construit l’image Docker avec la version courante et publie le tag correspondant.
+- Les fichiers `docker-compose.odoo.yml` et `docker-compose.pgadmin.yml` sont disponibles pour les deux services.
+- Les rôles Ansible `odoo_role` et `pgadmin_role` sont exécutés sur les groupes `odoo` et `app`.
+- Les manifests Kubernetes utilisent le namespace `icgroup`, le label `env=prod` et des PVC pour les données.
+- Les captures du parcours local sont laissées à compléter dans la section dédiée ci-dessous.
+
+### Audit des versions, tags et releases
+
+- La version actuelle enregistrée dans `releases.txt` est `1.1` ; elle produit donc les tags Docker `kady199/ic-webapp:1.1`.
+- Le dépôt ne contient actuellement aucun tag Git local.
+- Le stage Jenkins **Tag & Release** est volontairement optionnel : il s’exécute uniquement sur la branche `main` lorsque le paramètre `BUMP_VERSION` est activé.
+- Lorsqu’il est exécuté, il incrémente la version courante, met à jour `releases.txt`, crée un tag Git annoté `vX.Y.Z` et pousse le commit ainsi que les tags vers GitHub.
+- Ce stage ne crée pas actuellement une release GitHub avec des artefacts ; il crée un tag Git et un commit de mise à jour de version. Cette formulation doit donc être comprise comme « tagging + commit de release », pas comme une release GitHub complète.
+- Pour une première démonstration conforme à l’exemple du TP, la version Docker peut être fixée à `1.0` dans `releases.txt`, puis le pipeline pourra créer les versions suivantes après activation de `BUMP_VERSION`.
 
 ## Architecture et ports
 

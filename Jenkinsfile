@@ -48,15 +48,15 @@ pipeline {
     stage('Smoke Test') {
       steps {
         sh '''
-          docker stop smoke-test || true
-          docker rm smoke-test || true
+          docker stop test-ic-webapp || true
+          docker rm test-ic-webapp || true
 
           docker run -d \
-            --name smoke-test \
+            --name test-ic-webapp \
             --network jenkins-tools_default \
             "$IMAGE"
 
-          SMOKE_IP="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' smoke-test)"
+          SMOKE_IP="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' test-ic-webapp)"
 
           i=0
           until curl -fs "http://${SMOKE_IP}:8080/" >/dev/null 2>&1
@@ -65,7 +65,7 @@ pipeline {
 
             if [ "$i" -ge 20 ]; then
               echo "Application failed to start"
-              docker logs smoke-test
+              docker logs test-ic-webapp
               exit 1
             fi
 
@@ -78,7 +78,7 @@ pipeline {
       }
       post {
         always {
-          sh 'docker stop smoke-test || true; docker rm smoke-test || true'
+          sh 'docker stop test-ic-webapp || true; docker rm test-ic-webapp || true'
         }
       }
     }
@@ -124,6 +124,7 @@ pipeline {
       }
     }
 
+    
     stage('Tag & Release') {
       when {
         allOf {
@@ -131,6 +132,7 @@ pipeline {
           expression { params.BUMP_VERSION }
         }
       }
+
       steps {
         script {
           def currentVersion = sh(
@@ -139,33 +141,50 @@ pipeline {
           ).trim()
 
           def parts = currentVersion.tokenize('.')
-          def major = parts.size() > 0 ? parts[0].toInteger() : 0
-          def minor = parts.size() > 1 ? parts[1].toInteger() : 0
+          def major = parts[0].toInteger()
+          def minor = parts[1].toInteger()
           def patch = parts.size() > 2 ? parts[2].toInteger() : 0
+
           def newVersion = "${major}.${minor}.${patch + 1}"
+          def tag = "v${newVersion}"
 
           echo "Current version: ${currentVersion}"
           echo "New version: ${newVersion}"
 
           withCredentials([
-            string(credentialsId: 'github-token', variable: 'GITHUB_TOKEN')
+            string(credentialsId: 'github-token',
+                  variable: 'GH_TOKEN')
           ]) {
             sh """
+              set -e
+
               sed -i 's/^VERSION .*/VERSION ${newVersion}/' releases.txt
+
               git config user.email 'jenkins@local'
               git config user.name 'jenkins'
+
               git add releases.txt
-              git diff --cached --quiet && exit 0 || git commit -m 'Bump version to ${newVersion}'
-              git tag -a 'v${newVersion}' -m 'Release ${newVersion}'
-              git remote set-url origin "https://\${GITHUB_TOKEN}@github.com/kadybah199-devops/projet-fils-rouge.git"
+              git commit -m 'Bump version to ${newVersion}'
+
+              git tag -a '${tag}' -m 'Release ${tag}'
+
+              git remote set-url origin \
+                'https://github.com/kadybah199-devops/projet-fils-rouge.git'
+
               git push origin HEAD:main
-              git push origin --tags
-              git remote set-url origin '${GITHUB_REPO_URL}'
+              git push origin '${tag}'
+
+              export GH_TOKEN
+              gh release create '${tag}' \
+                --repo 'kadybah199-devops/projet-fils-rouge' \
+                --title 'Release ${tag}' \
+                --notes 'Version ${newVersion} de ic-webapp.'
             """
           }
         }
       }
     }
+
   }
 
   post {
