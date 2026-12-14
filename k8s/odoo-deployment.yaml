@@ -20,6 +20,7 @@ spec:
       containers:
         - name: odoo
           image: odoo:13.0
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8069
           env:

@@ -20,6 +20,7 @@ spec:
       containers:
         - name: pgadmin
           image: dpage/pgadmin4:6.18
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 80
           env:
