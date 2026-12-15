@@ -25,7 +25,7 @@ spec:
             - containerPort: 80
           env:
             - name: PGADMIN_DEFAULT_EMAIL
-              value: "admin@local"
+              value: admin@gmail.com
             - name: PGADMIN_DEFAULT_PASSWORD
               value: "admin"
           volumeMounts:
