@@ -113,9 +113,9 @@ Exemple attendu : une image `ic-webapp:1.1` apparaît dans la liste.
 
 ### Capture recommandée
 
-![Construction de l'image Docker](images/projet-fil-rouge/3.PNG)
+> **[CAPTURE 2]** — Résultat de `docker build` puis `docker images ic-webapp`.
 
-> Résultat du build Docker et visibilité de l'image dans Docker Desktop ou `docker images`.
+*Capture à insérer ici :* `docs/captures/02-build-webapp.png`.
 
 ### Étape 4.2 — Lancer la webapp
 
@@ -297,9 +297,7 @@ Application : `http://<IP-PUBLIQUE-OU-DNS>:8080`.
 
 > **[CAPTURE 6]** — Terminal SSH affichant `docker ps`, `curl` réussi et accès depuis le navigateur.
 
-![Serveur distant](images/server_def.jpeg)
-
-Chemin source GitHub : `images/server_def.jpeg`.
+*Capture à insérer ici :* `docs/captures/06-deploiement-serveur.png`.
 
 ### Étape 5.4 — Lancer Odoo et pgAdmin sur le serveur
 
@@ -320,9 +318,7 @@ Pour un accès sécurisé, place Nginx devant les services avec Let's Encrypt. N
 
 > **[CAPTURE 7]** — Résultat des deux commandes `docker compose ps` et des deux adresses DNS/IP accessibles.
 
-![Déploiement Docker distant](images/pipeline.jpeg)
-
-Chemin source GitHub : `images/pipeline.jpeg`.
+*Capture à insérer ici :* `docs/captures/07-services-distants.png`.
 
 ## 6. Déploiement sur Heroku
 
