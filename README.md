@@ -62,11 +62,11 @@ VERSION 1.1
 
 ### Capture recommandée
 
-![Configuration releases](images/releases.jpeg)
+![Configuration releases](images/projet-fil-rouge/release.PNG)
 
 > `releases.txt` avec les URLs correspondant au mode choisi.
 
-Chemin conseillé : `docs/captures/01-releases-local.png`.
+Fichier présent : `images/projet-fil-rouge/release.PNG`.
 
 ## 3. Prérequis
 
@@ -145,9 +145,9 @@ docker rm test-ic-webapp
 
 ![Webapp Flask locale](images/projet-fil-rouge/acceuil%202.PNG)
 
-Chemin source GitHub : `images/projet-fil-rouge/acceuil 2.PNG`.
+![Lancement local de la webapp avec Docker](images/projet-fil-rouge/docker%20webapp11.PNG)
 
-Chemin conseillé : `docs/captures/03-webapp-local.png`.
+Ces captures illustrent le parcours local de la webapp. Fichiers : `acceuil 2.PNG` et `docker webapp11.PNG` dans `images/projet-fil-rouge/`.
 
 ### Étape 4.3 — Lancer Odoo + PostgreSQL
 
@@ -169,9 +169,9 @@ Attends que PostgreSQL et Odoo soient démarrés avant la première ouverture.
 
 > **[CAPTURE 4]** — `docker compose ps` pour Odoo/PostgreSQL et page locale de Odoo.
 
-![Odoo local](images/projet-fil-rouge/odoo.PNG)
+![Déploiement local Odoo et Compose](images/projet-fil-rouge/04-odoo-compose.png)
 
-Chemin source GitHub : `images/projet-fil-rouge/odoo.PNG`.
+Chemin source : `images/projet-fil-rouge/04-odoo-compose.png`.
 
 ### Étape 4.4 — Lancer pgAdmin
 
@@ -200,9 +200,9 @@ Mot de passe : admin
 
 > **[CAPTURE 5]** — Page de connexion pgAdmin et conteneur actif. Masque tout mot de passe visible.
 
-![pgAdmin Compose](images/projet-fil-rouge/05-pgadmin-compose.png.PNG)
+![Déploiement local pgAdmin avec Compose](images/projet-fil-rouge/05-pgadmin-compose.png..PNG)
 
-Chemin source GitHub : `images/projet-fil-rouge/05-pgadmin-compose.png.PNG`.
+Chemin source : `images/projet-fil-rouge/05-pgadmin-compose.png..PNG`.
 
 ### Étape 4.5 — Arrêter les services locaux
 
@@ -293,12 +293,6 @@ docker ps
 
 Application : `http://<IP-PUBLIQUE-OU-DNS>:8080`.
 
-### Capture recommandée
-
-> **[CAPTURE 6]** — Terminal SSH affichant `docker ps`, `curl` réussi et accès depuis le navigateur.
-
-*Capture à insérer ici :* `docs/captures/06-deploiement-serveur.png`.
-
 ### Étape 5.4 — Lancer Odoo et pgAdmin sur le serveur
 
 ```bash
@@ -313,12 +307,6 @@ curl -I http://localhost:5050/
 ```
 
 Pour un accès sécurisé, place Nginx devant les services avec Let's Encrypt. Ne laisse pas l'interface pgAdmin publique avec les mots de passe de démonstration.
-
-### Capture recommandée
-
-> **[CAPTURE 7]** — Résultat des deux commandes `docker compose ps` et des deux adresses DNS/IP accessibles.
-
-*Capture à insérer ici :* `docs/captures/07-services-distants.png`.
 
 ## 6. Déploiement sur Heroku
 
@@ -372,11 +360,11 @@ Adresses définies dans `Vagrantfile` :
 
 ### Capture recommandée
 
-> **[CAPTURE 8]** — Résultat de `vagrant status` avec les trois VM actives.
+> **[CAPTURE 6]** — Résultat de `vagrant status` avec les trois VM actives.
 
-![Statut des VM Vagrant](images/projet-fil-rouge/06-vagrant-status.png)
+![Statut des VM Vagrant](images/projet-fil-rouge/vagrant-status.PNG)
 
-Chemin source GitHub : `images/projet-fil-rouge/06-vagrant-status.png`.
+Chemin source : `images/projet-fil-rouge/vagrant-status.PNG`.
 
 ### Étape 7.2 — Démarrer Jenkins
 
@@ -402,7 +390,7 @@ docker exec jenkins ansible-playbook --version
 
 ### Capture recommandée
 
-> **[CAPTURE 9]** — Interface Jenkins ouverte et conteneurs Jenkins actifs.
+> **[CAPTURE 7]** — Interface Jenkins ouverte et conteneurs Jenkins actifs.
 
 ![Interface Jenkins](images/projet-fil-rouge/accueiljenkins.PNG)
 
@@ -434,11 +422,11 @@ Dans Jenkins :
 
 ### Capture recommandée
 
-> **[CAPTURE 10]** — Configuration du job et début du premier build. Masque les credentials.
+> **[CAPTURE 8]** — Configuration du job et début du premier build. Masque les credentials.
 
-![Job Jenkins configuré](images/projet-fil-rouge/07-jenkins-job.png.PNG)
+![Configuration du job Jenkins](images/projet-fil-rouge/07-jenkins-job.png.PNG)
 
-Chemin source GitHub : `images/projet-fil-rouge/07-jenkins-job.png.PNG`.
+Chemin source : `images/projet-fil-rouge/07-jenkins-job.png.PNG`.
 
 ### Étape 7.5 — Vérifier le résultat Ansible
 
@@ -467,7 +455,7 @@ http://192.168.56.11:8080
 
 ### Capture recommandée
 
-> **[CAPTURE 11]** — Console du pipeline réussi et conteneurs visibles sur les VM app/Odoo.
+> **[CAPTURE 9]** — Console du pipeline réussi et conteneurs visibles sur les VM app/Odoo.
 
 ![Pipeline Jenkins réussi](images/projet-fil-rouge/stage%20complet.PNG)
 
@@ -532,9 +520,9 @@ minikube service pgadmin-service -n icgroup --url
 
 ### Capture recommandée
 
-> **[CAPTURE 12]** — `kubectl get pods,svc,pvc -n icgroup` et URL Minikube ouverte.
+> **[CAPTURE 10]** — `kubectl get pods,svc,pvc -n icgroup` et URL Minikube ouverte.
 
-![Kubernetes Docker](images/projet-fil-rouge/k8_1%20docker.PNG)
+![Déploiement Kubernetes](images/projet-fil-rouge/k8_1%20docker.PNG)
 
 ![Ressources Kubernetes créées](images/projet-fil-rouge/k8_created.PNG)
 
