@@ -1,4 +1,4 @@
-# Projet fil rouge DevOps — Guide complet de déploiement
+# Projet fil rouge DevOps — Guide de déploiement
 
 Ce dépôt permet de déployer :
 
@@ -60,7 +60,7 @@ VERSION 1.1
 > Si le serveur utilise HTTPS et un nom DNS, remplace les URLs HTTP par `https://...`.
 
 
-### Capture recommandée
+### Capture
 
 ![Configuration releases](images/projet-fil-rouge/release.PNG)
 
@@ -111,7 +111,7 @@ docker images ic-webapp
 
 Exemple attendu : une image `ic-webapp:1.1` apparaît dans la liste.
 
-### Capture recommandée
+### Capture 
 
 > **[CAPTURE 2]**
 
@@ -141,7 +141,7 @@ docker stop test-ic-webapp
 docker rm test-ic-webapp
 ```
 
-### Capture recommandée
+### Capture
 
 > **[CAPTURE 3]**
 
@@ -165,7 +165,7 @@ http://localhost:8069
 
 Attends que PostgreSQL et Odoo soient démarrés avant la première ouverture.
 
-### Capture recommandée
+### Capture 
 
 > **[CAPTURE 4]**
 
@@ -196,13 +196,13 @@ Email : admin@local
 Mot de passe : admin
 ```
 
-### Capture recommandée
+### Capture 
 
 > **[CAPTURE 5]**
 
 ![Interface pgAdmin locale](images/projet-fil-rouge/05-pgadmin-compose.png..PNG)
 
-Compléter avec le résultat de `docker compose -p pgadmin-local -f docker-compose.pgadmin.yml ps`.
+ `docker compose -p pgadmin-local -f docker-compose.pgadmin.yml ps`.
 
 ### Étape 4.5 — Arrêter les services locaux
 
@@ -358,7 +358,7 @@ Adresses définies dans `Vagrantfile` :
 | app | `192.168.56.11` | Flask + pgAdmin |
 | odoo | `192.168.56.12` | Odoo + PostgreSQL |
 
-### Capture recommandée
+### Capture 
 
 > **[CAPTURE 6]**
 
@@ -388,7 +388,7 @@ docker exec -u root jenkins bash -lc 'apt-get update && apt-get install -y ansib
 docker exec jenkins ansible-playbook --version
 ```
 
-### Capture recommandée
+### Capture 
 
 > **[CAPTURE 7]**
 
@@ -422,7 +422,7 @@ Dans Jenkins :
 6. Script Path : `Jenkinsfile`.
 7. Lance **Build Now**.
 
-### Capture recommandée
+### Capture 
 
 > **[CAPTURE 8]**
 
@@ -455,7 +455,7 @@ http://192.168.56.11:5050
 http://192.168.56.11:8080
 ```
 
-### Capture recommandée
+### Capture 
 
 > **[CAPTURE 9]**
 
@@ -484,17 +484,8 @@ ansible-playbook -i ansible/inventory.ini deploy.yml \
   --private-key /chemin/cle-privee \
   -e "web_image=<DOCKERHUB_USER>/ic-webapp:1.1" \
   -e "webapp_odoo_url=<URL-ODOO-PUBLIQUE>" \
-  -e "webapp_pgadmin_url=<URL-PGADMIN-PUBLIQUE>" \
-  --check
-
-ansible-playbook -i ansible/inventory.ini deploy.yml \
-  --private-key /chemin/cle-privee \
-  -e "web_image=<DOCKERHUB_USER>/ic-webapp:1.1" \
-  -e "webapp_odoo_url=<URL-ODOO-PUBLIQUE>" \
   -e "webapp_pgadmin_url=<URL-PGADMIN-PUBLIQUE>"
 ```
-
-La première commande est une simulation `--check`. Lance la seconde seulement après absence d'erreur.
 
 ## 9. Kubernetes
 
@@ -522,7 +513,7 @@ minikube service odoo-service -n icgroup --url
 minikube service pgadmin-service -n icgroup --url
 ```
 
-### Capture recommandée
+### Capture 
 
 > **[CAPTURE 10]**
 
